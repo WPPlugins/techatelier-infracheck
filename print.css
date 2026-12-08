@@ -1,0 +1,70 @@
+@media screen {
+    .ta-infracheck-report-header,
+    .ta-infracheck-report-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+    }
+
+    .ta-infracheck-report-header {
+        justify-content: space-between;
+        margin: 20px 0 12px;
+    }
+
+    .ta-infracheck-report-header h2,
+    .ta-infracheck-report-actions form {
+        margin: 0;
+    }
+}
+
+.ta-infracheck-print-domain {
+    display: none;
+}
+
+@media print {
+    #adminmenumain,
+    #wpadminbar,
+    #wpfooter,
+    .ta-infracheck-correction,
+    .ta-infracheck-comparison-export,
+    .ta-infracheck-report-actions,
+    [data-ta-priority-filter],
+    #wpbody-content > :not(.ta-infracheck),
+    .ta-infracheck > :not(.ta-infracheck-report) {
+        display: none !important;
+    }
+
+    html.wp-toolbar {
+        padding-top: 0;
+    }
+
+    #wpcontent,
+    #wpbody-content,
+    .ta-infracheck {
+        margin: 0;
+        padding: 0;
+        width: auto;
+    }
+
+    body {
+        background: #fff;
+    }
+
+    .ta-infracheck-print-domain {
+        display: block;
+    }
+
+    .ta-infracheck-report h2,
+    .ta-infracheck-report h3 {
+        break-after: avoid;
+    }
+
+    #ta-infracheck-security tr[data-ta-priority][hidden] {
+        display: table-row !important;
+    }
+
+    .ta-infracheck-report tr {
+        break-inside: avoid;
+    }
+}
