@@ -60,6 +60,26 @@
         break-after: avoid;
     }
 
+    /* Keep a section introduction with the table that follows it, without
+       making the whole table unbreakable on long reports. */
+    .ta-infracheck-report h2 + p,
+    .ta-infracheck-report h3 + p {
+        break-inside: avoid;
+        break-after: avoid;
+        page-break-after: avoid;
+    }
+
+    .ta-infracheck-report table {
+        break-before: avoid;
+        page-break-before: avoid;
+    }
+
+    .ta-infracheck-report thead {
+        display: table-header-group;
+        break-inside: avoid;
+        break-after: avoid;
+    }
+
     #ta-infracheck-security tr[data-ta-priority][hidden] {
         display: table-row !important;
     }

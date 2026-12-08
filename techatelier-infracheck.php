@@ -2,7 +2,7 @@
 /**
  * Plugin Name: TechAtelier InfraCheck
  * Description: Analyse le domaine de votre site et affiche les résultats InfraCheck dans WordPress.
- * Version: 0.26.2
+ * Version: 0.26.3
  * Requires at least: 6.0
  * Requires PHP: 7.4
  * Author: TechAtelier
@@ -19,6 +19,7 @@ if (!defined('ABSPATH')) {
 }
 
 require_once __DIR__ . '/site-health.php';
+require_once __DIR__ . '/local-demo.php';
 
 \add_action('admin_menu', __NAMESPACE__ . '\\register_page');
 \add_action('wp_dashboard_setup', __NAMESPACE__ . '\\register_dashboard_widget');
@@ -125,7 +126,7 @@ function enqueue_admin_script(string $hook): void
         \wp_enqueue_script('techatelier-infracheck-connection', \plugins_url('connection.js', __FILE__), [], '0.24.2', true);
         \wp_enqueue_script('techatelier-infracheck-refresh', \plugins_url('refresh.js', __FILE__), [], '0.18.0', true);
         \wp_enqueue_script('techatelier-infracheck-score-chart', \plugins_url('score-chart.js', __FILE__), [], '0.10.1', true);
-        \wp_enqueue_style('techatelier-infracheck-print', \plugins_url('print.css', __FILE__), [], '0.26.1');
+        \wp_enqueue_style('techatelier-infracheck-print', \plugins_url('print.css', __FILE__), [], '0.26.3');
     }
 }
 
@@ -310,7 +311,7 @@ function score_history(array $scan): array
     return array_slice($history, 0, HISTORY_LIMIT);
 }
 
-function render_score_history(array $history): void
+function render_score_history(array $history, bool $demo = false): void
 {
     if ($history === []) {
         return;
@@ -327,10 +328,12 @@ function render_score_history(array $history): void
         <canvas style="display:block;width:100%;max-width:720px;height:210px"></canvas>
         <p>Score technique · point plein, trait continu &nbsp; | &nbsp; Score SEO · cercle, pointillés</p>
     </div>
+    <?php if (!$demo) : ?>
     <form method="post" action="<?php echo \esc_url(\admin_url('admin-post.php')); ?>">
         <?php action_fields('export_history'); ?>
         <?php \submit_button('Télécharger l’historique CSV', 'secondary'); ?>
     </form>
+    <?php endif; ?>
     <table class="widefat striped">
         <thead><tr><th scope="col">Date de l’analyse</th><th scope="col">Score technique</th><th scope="col">Score SEO</th></tr></thead>
         <tbody>
@@ -455,6 +458,7 @@ function render_page(): void
     $key = (string) \get_option(KEY_OPTION, '');
     // phpcs:disable WordPress.Security.NonceVerification.Recommended -- These parameters only select a view and a notice.
     $configuration = is_string($_GET['tab'] ?? null) && \sanitize_key(\wp_unslash($_GET['tab'])) === 'configuration';
+    $demo = is_local_site() && isset($_GET['tab']) && $_GET['tab'] === 'demo';
     $report_url = \admin_url('tools.php?page=techatelier-infracheck');
     $configuration_url = \add_query_arg('tab', 'configuration', $report_url);
     $notice = is_string($_GET['ta_notice'] ?? null) ? \sanitize_key(\wp_unslash($_GET['ta_notice'])) : '';
@@ -464,15 +468,20 @@ function render_page(): void
     <div class="wrap ta-infracheck">
         <h1>TechAtelier InfraCheck</h1>
         <nav class="nav-tab-wrapper" aria-label="InfraCheck">
-            <a href="<?php echo \esc_url($report_url); ?>" class="nav-tab<?php echo $configuration ? '' : ' nav-tab-active'; ?>"<?php if (!$configuration) : ?> aria-current="page"<?php endif; ?>>Rapport</a>
+            <a href="<?php echo \esc_url($report_url); ?>" class="nav-tab<?php echo ($configuration || $demo) ? '' : ' nav-tab-active'; ?>"<?php if (!$configuration && !$demo) : ?> aria-current="page"<?php endif; ?>>Rapport</a>
             <a href="<?php echo \esc_url($configuration_url); ?>" class="nav-tab<?php echo $configuration ? ' nav-tab-active' : ''; ?>"<?php if ($configuration) : ?> aria-current="page"<?php endif; ?>>Configuration</a>
+            <?php if (is_local_site()) : ?>
+                <a href="<?php echo \esc_url(\add_query_arg('tab', 'demo', $report_url)); ?>" class="nav-tab<?php echo $demo ? ' nav-tab-active' : ''; ?>"<?php if ($demo) : ?> aria-current="page"<?php endif; ?>>Démonstration locale</a>
+            <?php endif; ?>
         </nav>
         <?php if (isset($notices[$notice])) : ?>
             <div class="notice <?php echo in_array($notice, ['saved', 'removed', 'connection_started', 'connected', 'connection_cancelled'], true) ? 'notice-success' : 'notice-error'; ?>">
                 <p><?php echo \esc_html($notices[$notice]); ?></p>
             </div>
         <?php endif; ?>
-        <?php if ($configuration) {
+        <?php if ($demo) {
+            render_local_demo();
+        } elseif ($configuration) {
             render_configuration($key);
         } else {
             render_report_page(site_domain(), $key, $notice, $configuration_url);
@@ -483,6 +492,17 @@ function render_page(): void
 
 function render_configuration(string $key): void
 {
+    if (is_local_site()) {
+        render_local_site_notice();
+        if ($key !== '') { ?>
+            <p>Une clé API est déjà enregistrée. Vous pouvez retirer sa copie locale sans contacter TechAtelier. Sa révocation reste à effectuer dans votre compte TechAtelier.</p>
+            <form method="post" action="<?php echo \esc_url(\admin_url('admin-post.php')); ?>">
+                <?php action_fields('remove_key'); ?>
+                <?php \submit_button('Retirer la clé', 'secondary'); ?>
+            </form>
+        <?php }
+        return;
+    }
     $domain = site_domain();
     $pending = $key === '' ? pending_connection($domain) : null;
     ?>
@@ -557,7 +577,11 @@ function render_report_page(string $domain, string $key, string $notice, string 
     ?>
     <h2>Analyse du site</h2>
     <?php if ($domain === '') : ?>
-        <p>L’adresse publique de WordPress doit contenir un nom de domaine valide.</p>
+        <?php if (is_local_site()) {
+            render_local_site_notice();
+        } else { ?>
+            <p>L’adresse publique de WordPress doit contenir un nom de domaine valide.</p>
+        <?php } ?>
     <?php else : ?>
         <p>Domaine du site <strong><?php echo \esc_html($domain); ?></strong></p>
         <p><a class="button" href="<?php echo \esc_url(\add_query_arg('domain', $domain, 'https://infra.techatelier.fr/monitoring')); ?>">Configurer la surveillance dans TechAtelier</a></p>
@@ -605,7 +629,7 @@ function score_delta($score, $previous_score): string
     return $difference === 0 ? 'Stable' : sprintf('%+d points', $difference);
 }
 
-function render_result(array $result, ?array $previous_report = null, string $heading = 'Résultats InfraCheck'): void
+function render_result(array $result, ?array $previous_report = null, string $heading = 'Résultats InfraCheck', bool $demo = false): void
 {
     $analyzed_at = is_string($result['analyzed_at'] ?? null) ? strtotime($result['analyzed_at']) : false;
     $sections = is_array($result['section_scores'] ?? null) ? $result['section_scores'] : [];
@@ -625,10 +649,12 @@ function render_result(array $result, ?array $previous_report = null, string $he
     <header class="ta-infracheck-report-header">
         <h2><?php echo \esc_html($heading); ?></h2>
         <div class="ta-infracheck-report-actions">
+            <?php if (!$demo) : ?>
             <form method="post" action="<?php echo \esc_url(\admin_url('admin-post.php')); ?>">
                 <?php action_fields('export_report'); ?>
                 <?php \submit_button('Télécharger le rapport CSV', 'secondary', 'submit', false); ?>
             </form>
+            <?php endif; ?>
             <button type="button" class="button" data-ta-print-report hidden>Imprimer / Enregistrer en PDF</button>
         </div>
     </header>
@@ -662,10 +688,12 @@ function render_result(array $result, ?array $previous_report = null, string $he
             <?php endif; ?>
             <li>Plus signalés <strong><?php echo \esc_html((string) count($comparison['missing'])); ?></strong></li>
         </ul>
+        <?php if (!$demo) : ?>
         <form class="ta-infracheck-comparison-export" method="post" action="<?php echo \esc_url(\admin_url('admin-post.php')); ?>">
             <?php action_fields('export_comparison'); ?>
             <?php \submit_button('Télécharger l’évolution des constats (CSV)', 'secondary'); ?>
         </form>
+        <?php endif; ?>
     <?php endif; ?>
     <?php if ($sections !== []) : ?>
         <h3>Scores par catégorie</h3>

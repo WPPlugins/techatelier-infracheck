@@ -2,7 +2,7 @@
 Requires at least: 6.0
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 0.26.2
+Stable tag: 0.26.3
 License: GPL-2.0-or-later
 License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
 
@@ -38,7 +38,27 @@ This plugin uses [TechAtelier InfraCheck](https://infra.techatelier.fr/) to run 
 
 Deactivation retains settings and reports. Uninstalling removes the stored API key, reports, scan history, and pending connection from WordPress, including each site on multisite. You can revoke the corresponding API key in your TechAtelier account.
 
+= Can I test the plugin on localhost without an account? =
+
+Yes. On localhost, private IP addresses and local domain names, open Tools → TechAtelier InfraCheck → Démonstration locale. This view uses fixed fictional data and makes no InfraCheck API requests. No API key, public exposure or audit quota is needed. It exercises report rendering, comparisons, filters, score history and printing. Printed output retains the fictional-data label. CSV exports and remote connection/audit actions are not offered in this view. Real credentials and saved reports are unchanged. Public sites retain the normal workflow.
+
+== Screenshots ==
+
+1. Local demonstration overview with technical and SEO scores. All displayed report data is fictional.
+2. Security findings and comparisons in the local demonstration, with priority and new-finding filters.
+3. Existing correction-guide links illustrated by fictional HSTS and X-Content-Type-Options findings.
+4. Local demonstration score history and chart, based on two fixed fictional reports.
+5. Local configuration explaining why remote connection and audits are unavailable. No credential is displayed.
+
 == Changelog ==
+
+= 0.26.3 =
+* Improved print pagination to keep table introductions with their first rows while allowing long tables to span pages.
+* Added WordPress.org icons, banners and five documented screenshots from the local demonstration.
+* Added correction-guide examples to the fictional local reports.
+* Added an offline local demonstration with clearly labeled fictional reports.
+* Explained why remote connection and audits are unavailable on local WordPress addresses.
+
 
 = 0.26.2 =
 * Declared the plugin license and documented the external service.
